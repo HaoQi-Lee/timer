@@ -1,13 +1,10 @@
 /* ---------- 待办：配色 ---------- */
-/* 标签四色：dataviz 验证器 all-pairs 两种模式全过；热力图三阶：ordinal 校验通过。文字永远用文字色。 */
+/* 标签四色：dataviz 验证器 all-pairs 两种模式全过。文字永远用文字色。 */
 :root {
   --tag-work: 57, 135, 229;    /* #3987e5 */
   --tag-study: 201, 133, 0;    /* #c98500 */
   --tag-health: 0, 131, 0;     /* #008300 */
   --tag-life: 213, 81, 129;    /* #d55181 */
-  --heat-1: 28, 92, 171;       /* #1c5cab */
-  --heat-2: 57, 135, 229;      /* #3987e5 */
-  --heat-3: 134, 182, 239;     /* #86b6ef */
   --danger: 248, 113, 113;
 }
 :root[data-theme="light"] {
@@ -15,12 +12,9 @@
   --tag-study: 237, 161, 0;    /* #eda100 */
   --tag-health: 0, 131, 0;     /* #008300 */
   --tag-life: 232, 123, 164;   /* #e87ba4 */
-  --heat-1: 134, 182, 239;     /* #86b6ef */
-  --heat-2: 57, 135, 229;      /* #3987e5 */
-  --heat-3: 24, 79, 149;       /* #184f95 */
 }
 
-/* 字号沿用主窗口的阶梯：正文 12.5 / 次要 11.5 / 小标题 14 / 输入框 13（全局）/ 数字 emphasis 15 */
+/* 字号沿用主窗口的阶梯：正文 12.5 / 次要 11.5 / 小标题 14 / 输入框 13（全局）/ 格内待办 11.5 */
 .todo-panel {
   font-size: 12.5px;
 }
@@ -68,9 +62,9 @@
   color: rgba(var(--muted), 0.95);
 }
 
-/* ---------- 待办：面板骨架 ---------- */
+/* ---------- 待办：面板 ---------- */
 /* 面板空白处仍可拖窗口，交互元素关掉拖动 */
-.todo-panel :is(button, input, select, .cal-cell, .todo-row, .heat-cell) {
+.todo-panel :is(button, input, select, .cal-cell, .todo-row) {
   --wails-draggable: no-drag;
 }
 
@@ -106,31 +100,6 @@
 .todo-status.err { color: rgb(var(--danger)); }
 .todo-status.muted { color: rgba(var(--muted), 0.7); }
 
-.todo-body {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 1fr 390px;
-}
-
-.todo-left {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 6px 20px 14px;
-  overflow: hidden;
-  border-right: 1px solid rgba(var(--line), 0.07);
-}
-
-/* 右栏：热力图顶对齐，周统计贴底（.week-sum 的 margin-top:auto），中间留白，两头有锚点不显头重脚轻 */
-.todo-right {
-  padding: 14px 18px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow-y: auto;
-}
-
 /* 设置面板里的 AI 解析三个输入框 */
 .llm-grid {
   display: flex;
@@ -138,15 +107,29 @@
   gap: 6px;
 }
 
-/* ---------- 待办：月历与筛选 ---------- */
-/* 月份导航：‹ 标题 › 居中成一组，「今天」靠右 */
+/* ---------- 待办：月历 ---------- */
+.cal-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 20px 14px;
+}
+
+/* 顶行：左边月份导航，右边筛选 */
 .cal-head {
-  position: relative;
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
+  justify-content: space-between;
+  gap: 12px;
   height: 28px;
+}
+
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
 .cal-head .icon-btn {
@@ -159,24 +142,20 @@
   font-size: 14px;
   font-weight: 600;
   margin: 0 8px;
+  white-space: nowrap;
 }
 
 .btn.small {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
   padding: 4px 10px;
   font-size: 12.5px;
+  margin-left: 8px;
 }
 
 .cal-filters {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  margin-top: 6px;
-  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .seg {
@@ -250,34 +229,40 @@
 }
 
 .cal-weekdays {
-  margin-top: 8px;
+  flex: none;
+  margin-top: 6px;
   text-align: center;
   font-size: 11.5px;
   color: rgba(var(--muted), 0.8);
 }
 
-.cal-grid { margin-top: 3px; }
+/* 行高由剩余高度均分（5 或 6 行），格子里的待办能放几行由 todo.js 量出来再折成 +N */
+.cal-grid {
+  flex: 1;
+  min-height: 0;
+  margin-top: 3px;
+  grid-auto-rows: 1fr;
+}
 
 .cal-cell {
   position: relative;
-  height: 38px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px 3px;
   border-radius: 8px;
   background: rgba(var(--line), 0.04);
   border: 1px solid transparent;
-  padding: 3px 6px;
+  overflow: hidden;
   cursor: pointer;
   transition: background 0.12s, border-color 0.12s;
 }
 
 .cal-cell:hover { background: rgba(var(--tone), 0.1); }
 
-.cal-cell.blank {
-  background: transparent;
-  border: none;
-  cursor: default;
-}
-
-.cal-cell.blank:hover { background: transparent; }
+/* 前后月补齐的日期：底色更淡、内容压暗 */
+.cal-cell.out { background: rgba(var(--line), 0.015); }
+.cal-cell.out :is(.cal-num, .cal-todo, .cal-more) { opacity: 0.5; }
 
 .cal-cell.today { border-color: rgba(var(--tone), 0.6); }
 
@@ -287,81 +272,142 @@
 }
 
 .cal-num {
+  flex: none;
+  height: 16px;
+  line-height: 16px;
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   color: rgba(var(--text), 0.85);
 }
 
-/* 有逾期未完成的日期：数字标红（清单里还有"逾期"二字，不只靠颜色） */
+/* 有逾期未完成的日期：数字标红（待办行上还有"逾期"二字，不只靠颜色） */
 .cal-cell.has-overdue .cal-num {
   color: rgb(var(--danger));
   font-weight: 700;
 }
 
-.cal-dots {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 4px;
+/* 待办容器：吃掉格子里剩下的高度，溢出直接裁掉，裁掉几条由 JS 算 */
+.cal-todos {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
-  gap: 3px;
-  align-items: center;
+  flex-direction: column;
 }
 
-.dot {
-  display: block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+/* 格内一行待办：高度 17px，和 todo.js 的 LINE_H 保持一致 */
+.cal-todo {
   flex: none;
-  background: rgb(var(--c));
-}
-
-.dot.done {
-  width: 5px;
-  height: 5px;
-  background: transparent;
-  border: 1.5px solid rgb(var(--c));
-}
-
-.dot.work { --c: var(--tag-work); }
-.dot.study { --c: var(--tag-study); }
-.dot.health { --c: var(--tag-health); }
-.dot.life { --c: var(--tag-life); }
-
-.cal-more {
-  position: absolute;
-  right: 6px;
-  bottom: 3px;
-  font-size: 11.5px;
-  color: rgba(var(--muted), 0.9);
-}
-
-/* ---------- 待办：当天清单 ---------- */
-.day-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 10px;
+  align-items: center;
+  gap: 4px;
+  height: 17px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  color: rgba(var(--text), 0.9);
 }
 
-#dayTitle {
-  font-size: 12.5px;
+.cal-todo.work { --c: var(--tag-work); }
+.cal-todo.study { --c: var(--tag-study); }
+.cal-todo.health { --c: var(--tag-health); }
+.cal-todo.life { --c: var(--tag-life); }
+
+/* 圆点：颜色 = 标签，空心 = 未完成，实心 = 已完成 */
+.cal-check {
+  flex: none;
+  width: 13px;
+  height: 17px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: rgb(var(--c, var(--muted)));
+  font-size: 11px;
+  line-height: 17px;
+  cursor: pointer;
+}
+
+.cal-todo.done .cal-check { color: rgba(var(--muted), 0.7); }
+
+.cal-time {
+  flex: none;
+  font-size: 11px;
+  color: rgba(var(--muted), 0.9);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-todo.overdue .cal-time {
+  color: rgb(var(--danger));
   font-weight: 600;
 }
 
-.day-hint {
-  font-size: 11.5px;
-  color: rgba(var(--muted), 0.7);
-  white-space: nowrap;
+.cal-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-todo.done .cal-text {
+  text-decoration: line-through;
+  color: rgba(var(--muted), 0.8);
+}
+
+/* 放不下的折成一行 +N，缩进和标题对齐 */
+.cal-more {
+  flex: none;
+  height: 17px;
+  line-height: 17px;
+  padding-left: 17px;
+  font-size: 11px;
+  color: rgba(var(--muted), 0.9);
+}
+
+/* ---------- 待办：当天弹窗 ---------- */
+.day-overlay {
+  --wails-draggable: no-drag;
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--scrim), 0.55);
+  backdrop-filter: blur(4px);
+  z-index: 30;
+}
+
+.day-overlay.show { display: flex; }
+
+.day-modal {
+  width: 460px;
+  max-height: 72%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--line), 0.11);
+  background: linear-gradient(170deg, rgb(var(--panel-1)), rgb(var(--panel-2)));
+  box-shadow: var(--shadow-menu);
+}
+
+.day-modal-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 6px 16px;
+  border-bottom: 1px solid rgba(var(--line), 0.07);
+}
+
+#dayTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .day-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  margin-top: 4px;
+  padding: 6px 8px 8px;
 }
 
 .day-list::-webkit-scrollbar { width: 8px; }
@@ -448,6 +494,7 @@
 .tag.health { --c: var(--tag-health); }
 .tag.life { --c: var(--tag-life); }
 
+/* 弹窗是专门打开来管理的，操作按钮常显 */
 .row-btn {
   flex: none;
   border: none;
@@ -457,11 +504,7 @@
   font-size: 12.5px;
   padding: 3px 6px;
   border-radius: 5px;
-  opacity: 0;
-  transition: opacity 0.12s;
 }
-
-.todo-row:hover .row-btn { opacity: 1; }
 
 .row-btn:hover {
   background: rgba(var(--line), 0.1);
@@ -481,8 +524,6 @@
   row-gap: 6px;
   padding: 8px 9px;
 }
-
-.todo-row.editing .row-btn { opacity: 1; }
 
 .todo-row.editing input {
   padding: 6px 8px;
@@ -508,94 +549,3 @@
 }
 
 .todo-row.editing .row-btn:first-of-type { margin-left: auto; }
-
-/* ---------- 待办：热力图 ---------- */
-.stat-title {
-  font-size: 11.5px;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  color: rgba(var(--muted), 0.85);
-}
-
-/* 格宽 = (390 栏宽 − 36 内边距 − 12 标签列 − 18×3 间隙) / 18 = 16px，正好整数，格子边缘不发虚 */
-.heat {
-  display: grid;
-  grid-template-columns: 12px repeat(18, 1fr);
-  gap: 3px;
-}
-
-.heat-label {
-  font-size: 11.5px;
-  color: rgba(var(--muted), 0.7);
-  line-height: 1;
-  display: flex;
-  align-items: center;
-}
-
-.heat-cell {
-  display: block;
-  aspect-ratio: 1;
-  border-radius: 4px;
-  background: rgba(var(--line), 0.07);
-}
-
-.heat-cell.future { opacity: 0.35; }
-.heat-cell.today { box-shadow: 0 0 0 1.5px rgba(var(--text), 0.8); }
-.heat-cell.l1 { background: rgb(var(--heat-1)); }
-.heat-cell.l2 { background: rgb(var(--heat-2)); }
-.heat-cell.l3 { background: rgb(var(--heat-3)); }
-
-.heat-legend {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 3px;
-  font-size: 11px;
-  color: rgba(var(--muted), 0.7);
-  margin-top: 2px;
-}
-
-.heat-legend i {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  margin: 0 2px;
-  background: rgba(var(--line), 0.07);
-}
-
-.heat-legend i.l1 { background: rgb(var(--heat-1)); }
-.heat-legend i.l2 { background: rgb(var(--heat-2)); }
-.heat-legend i.l3 { background: rgb(var(--heat-3)); }
-
-/* ---------- 待办：周统计 ---------- */
-.stat-title.week-sum { margin-top: auto; }
-
-.stat-sum {
-  display: flex;
-  gap: 6px;
-}
-
-.stat {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 12px 4px;
-  border-radius: 8px;
-  background: rgba(var(--line), 0.04);
-}
-
-.stat b {
-  font-size: 18px;
-  font-weight: 700;
-  color: rgb(var(--text));
-}
-
-.stat small {
-  font-size: 11px;
-  color: rgba(var(--muted), 0.85);
-  margin-top: 2px;
-}
-
-.stat.warn b { color: rgb(var(--danger)); }

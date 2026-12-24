@@ -328,7 +328,7 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (window.TodoPanel && window.TodoPanel.isOpen()) window.TodoPanel.close();
+    if (window.TodoPanel && window.TodoPanel.isOpen()) window.TodoPanel.escape();
     else closeSettings();
   });
 

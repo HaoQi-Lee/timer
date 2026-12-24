@@ -4,21 +4,21 @@
   const $ = (id) => document.getElementById(id);
   const api = () => window.go.main.App;
 
-  const PANEL_SIZE = [850, 700];
-  const HEAT_WEEKS = 18;
+  const PANEL_SIZE = [920, 700];
   const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
-  const SLOT_LABEL = { morning: '上午', afternoon: '下午', evening: '晚上' };
   const TAG_CLASS = { '工作': 'work', '学习': 'study', '健康': 'health', '生活': 'life' };
+  const SLOT_LABEL = { morning: '上午', afternoon: '下午', evening: '晚上' };
+  const MIN_ROWS = 5; // 月历至少 5 行：2 月那种 4 周就排满的月份也多露一周下月
+  const LINE_H = 17;  // 格子里一行待办的高度，和 todo.css 的 .cal-todo / .cal-more 保持一致
 
   // 面板状态
   let open = false;
   let viewMonth = '';    // 'YYYY-MM'，月历正在看的月份
-  let selectedDate = ''; // 'YYYY-MM-DD'，月历里选中的那天
+  let selectedDate = ''; // 'YYYY-MM-DD'，当天弹窗正在看的那天
   let statusFilter = 'all';
   let tagFilter = '';
-  let monthTodos = [];   // viewMonth 里的待办
-  let stats = { days: [], weeks: [] };
-  let tags = [];         // 当月出现过的标签
+  let gridTodos = [];    // 月历可见范围里的待办（含前后月补齐的那几天）
+  let tags = [];         // 可见范围里出现过的标签
   let editingId = null;  // 正在行内编辑的那条
   let statusTimer = null;
 
@@ -27,6 +27,12 @@
   const ymd = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   const todayStr = () => ymd(new Date());
   const parseDate = (s) => { const p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+  // monthShift 把 'YYYY-MM' 往前 / 往后挪几个月
+  const monthShift = (m, delta) => {
+    const p = m.split('-').map(Number);
+    const d = new Date(p[0], p[1] - 1 + delta, 1);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+  };
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -70,19 +76,20 @@
     return statusOk && (!tagFilter || t.tag === tagFilter);
   }
 
+  const dayOpen = () => $('dayOverlay').classList.contains('show');
+
   // ---------- 数据 ----------
+  // refresh 拉当前月和前后两个月：月历首尾用前后月的日期补齐，那几天也要有待办
   async function refresh() {
     if (!open) return;
     try {
-      const [list, st] = await Promise.all([api().TodosForMonth(viewMonth), api().TodoStats()]);
-      monthTodos = list || [];
-      stats = st || { days: [], weeks: [] };
+      const lists = await Promise.all([-1, 0, 1].map((d) => api().TodosForMonth(monthShift(viewMonth, d))));
+      gridTodos = lists.flat();
     } catch (e) {
       console.error('读取待办失败', e);
-      monthTodos = [];
-      stats = { days: [], weeks: [] };
+      gridTodos = [];
     }
-    tags = Array.from(new Set(monthTodos.map((t) => t.tag))).filter(Boolean);
+    tags = Array.from(new Set(gridTodos.map((t) => t.tag))).filter(Boolean);
     if (tagFilter && tags.indexOf(tagFilter) < 0) tagFilter = '';
     renderAll();
   }
@@ -95,19 +102,40 @@
     $('todoOverlay').classList.add('show');
     setSize(PANEL_SIZE);
     open = true;
-    if (!viewMonth) {
-      viewMonth = todayStr().slice(0, 7);
-      selectedDate = todayStr();
-    }
+    if (!viewMonth) viewMonth = todayStr().slice(0, 7);
     $('todoInput').focus();
     refresh();
   }
 
   function closePanel(resize) {
+    closeDay();
     $('todoOverlay').classList.remove('show');
     open = false;
     editingId = null;
     if (resize !== false) setSize(window.WIDGET_SIZE || [340, 540]);
+  }
+
+  // escape 给 app.js 的全局 Esc 用：当天弹窗开着先关弹窗，否则关面板
+  function escape() {
+    if (dayOpen()) closeDay();
+    else closePanel();
+  }
+
+  // ---------- 当天弹窗 ----------
+  function openDay(date) {
+    selectedDate = date;
+    editingId = null;
+    const prev = document.querySelector('#calGrid .cal-cell.selected');
+    if (prev) prev.classList.remove('selected');
+    const cur = document.querySelector('#calGrid .cal-cell[data-date="' + date + '"]');
+    if (cur) cur.classList.add('selected');
+    renderDayList();
+    $('dayOverlay').classList.add('show');
+  }
+
+  function closeDay() {
+    $('dayOverlay').classList.remove('show');
+    editingId = null;
   }
 
   // ---------- 录入 ----------
@@ -172,16 +200,12 @@
   }
 
   function shiftMonth(delta) {
-    const p = viewMonth.split('-').map(Number);
-    const d = new Date(p[0], p[1] - 1 + delta, 1);
-    viewMonth = d.getFullYear() + '-' + pad2(d.getMonth() + 1);
-    if (selectedDate.slice(0, 7) !== viewMonth) selectedDate = '';
+    viewMonth = monthShift(viewMonth, delta);
     refresh();
   }
 
   function goToday() {
     viewMonth = todayStr().slice(0, 7);
-    selectedDate = todayStr();
     refresh();
   }
 
@@ -198,7 +222,7 @@
 
   async function saveEdit(id) {
     const row = $('dayList').querySelector('.todo-row[data-id="' + id + '"]');
-    const t = monthTodos.find((x) => x.id === id);
+    const t = gridTodos.find((x) => x.id === id);
     if (!row || !t) return;
     t.title = row.querySelector('.edit-title').value.trim();
     t.date = row.querySelector('.edit-date').value;
@@ -224,9 +248,7 @@
   function renderAll() {
     renderFilters();
     renderCalendar();
-    renderDayList();
-    renderHeat();
-    renderSummary();
+    if (dayOpen()) renderDayList();
   }
 
   function renderFilters() {
@@ -246,54 +268,94 @@
     $('calToday').style.visibility = viewMonth === todayStr().slice(0, 7) ? 'hidden' : 'visible';
   }
 
+  // renderCalendar 5 或 6 行 × 7 列，从本月 1 号所在那周的周一起，首尾用前后月日期补齐
   function renderCalendar() {
     const p = viewMonth.split('-').map(Number);
     $('calTitle').textContent = p[0] + '年' + p[1] + '月';
     const grid = $('calGrid');
     grid.innerHTML = '';
-    const lead = (new Date(p[0], p[1] - 1, 1).getDay() + 6) % 7; // 周一 = 0
+    const first = new Date(p[0], p[1] - 1, 1);
+    const lead = (first.getDay() + 6) % 7; // 周一 = 0
     const days = new Date(p[0], p[1], 0).getDate();
+    const rows = Math.max(MIN_ROWS, Math.ceil((lead + days) / 7));
+    const start = new Date(first);
+    start.setDate(start.getDate() - lead);
     const today = todayStr();
 
-    for (let i = 0; i < lead; i++) grid.appendChild(el('div', 'cal-cell blank'));
-    for (let d = 1; d <= days; d++) {
-      const date = viewMonth + '-' + pad2(d);
-      const list = monthTodos.filter((t) => t.date === date && matchesFilter(t));
-      const cell = el('div', 'cal-cell' + (date === today ? ' today' : '') + (date === selectedDate ? ' selected' : ''));
-      cell.title = list.length ? list.length + ' 项' : '';
-      if (list.some((t) => !t.done && date < today)) cell.classList.add('has-overdue');
-      cell.appendChild(el('span', 'cal-num', String(d)));
-
-      // 最多三个彩点：颜色 = 标签，空心 = 已完成；再多的显示 +N
-      const dots = el('div', 'cal-dots');
-      list.slice(0, 3).forEach((t) => {
-        const dot = el('i', 'dot ' + (TAG_CLASS[t.tag] || 'life') + (t.done ? ' done' : ''));
-        dot.title = (t.time ? t.time + ' ' : '') + t.title;
-        dots.appendChild(dot);
-      });
-      cell.appendChild(dots);
-      if (list.length > 3) cell.appendChild(el('span', 'cal-more', '+' + (list.length - 3)));
-
-      cell.addEventListener('click', () => { selectedDate = date; renderCalendar(); renderDayList(); });
-      grid.appendChild(cell);
+    for (let i = 0; i < rows * 7; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      grid.appendChild(dayCell(d, d.getMonth() + 1 !== p[1], today));
     }
-    const trailing = (7 - ((lead + days) % 7)) % 7;
-    for (let i = 0; i < trailing; i++) grid.appendChild(el('div', 'cal-cell blank'));
+    fitCells();
+  }
+
+  // dayCell 一格：左上日期，下面按行列出当天待办，放不下的由 fitCells 折成 +N
+  function dayCell(d, out, today) {
+    const date = ymd(d);
+    const list = gridTodos.filter((t) => t.date === date && matchesFilter(t));
+    const cell = el('div', 'cal-cell' + (out ? ' out' : '') + (date === today ? ' today' : '') + (date === selectedDate ? ' selected' : ''));
+    cell.dataset.date = date;
+    if (list.some((t) => !t.done && date < today)) cell.classList.add('has-overdue');
+    cell.appendChild(el('span', 'cal-num', out ? (d.getMonth() + 1) + '/' + d.getDate() : String(d.getDate())));
+
+    const box = el('div', 'cal-todos');
+    list.forEach((t) => box.appendChild(cellTodo(t, date < today)));
+    const more = el('div', 'cal-more');
+    more.style.display = 'none';
+    box.appendChild(more);
+    cell.appendChild(box);
+
+    cell.addEventListener('click', () => openDay(date));
+    return cell;
+  }
+
+  // cellTodo 格子里的一行：圆点（颜色 = 标签）、时刻、标题。点圆点完成，点其余地方打开当天弹窗
+  function cellTodo(t, overdueDay) {
+    const overdue = !t.done && overdueDay;
+    const line = el('div', 'cal-todo ' + (TAG_CLASS[t.tag] || 'life') + (t.done ? ' done' : '') + (overdue ? ' overdue' : ''));
+    line.title = (t.time ? t.time + ' ' : '') + t.title + (t.raw && t.raw !== t.title ? '（原句：' + t.raw + '）' : '');
+
+    const check = el('button', 'cal-check', t.done ? '●' : '○');
+    check.title = t.done ? '标记为未完成' : '标记为完成';
+    check.addEventListener('click', (e) => { e.stopPropagation(); toggle(t.id); });
+    line.appendChild(check);
+
+    if (overdue) line.appendChild(el('span', 'cal-time', '逾期'));
+    else if (t.time) line.appendChild(el('span', 'cal-time', t.time));
+    line.appendChild(el('span', 'cal-text', t.title));
+    return line;
+  }
+
+  // fitCells 量一格能放几行，超出的隐藏并折成 +N（+N 自己占一行）
+  function fitCells() {
+    if (!open) return;
+    const first = $('calGrid').querySelector('.cal-cell .cal-todos');
+    if (!first) return;
+    const fit = Math.max(1, Math.floor(first.clientHeight / LINE_H));
+    document.querySelectorAll('#calGrid .cal-cell').forEach((cell) => {
+      const items = cell.querySelectorAll('.cal-todo');
+      const more = cell.querySelector('.cal-more');
+      const total = items.length;
+      const show = total > fit ? Math.max(0, fit - 1) : total;
+      items.forEach((it, i) => { it.style.display = i < show ? '' : 'none'; });
+      if (more) {
+        const overflow = total > fit;
+        more.style.display = overflow ? '' : 'none';
+        if (overflow) more.textContent = '+' + (total - show);
+      }
+    });
   }
 
   function renderDayList() {
+    if (!selectedDate) return;
     const box = $('dayList');
     box.innerHTML = '';
-    if (!selectedDate) {
-      $('dayTitle').textContent = '';
-      box.appendChild(el('p', 'empty', '点一个日期看那天的待办'));
-      return;
-    }
     const d = parseDate(selectedDate);
     const today = todayStr();
     $('dayTitle').textContent =
       (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + WEEKDAYS[d.getDay()] + (selectedDate === today ? ' · 今天' : '');
-    const onDay = monthTodos.filter((t) => t.date === selectedDate);
+    const onDay = gridTodos.filter((t) => t.date === selectedDate);
     const list = onDay.filter(matchesFilter);
     if (!list.length) {
       box.appendChild(el('p', 'empty', onDay.length ? '这一天的待办都被筛选掉了' : '这一天没有待办'));
@@ -302,7 +364,7 @@
     list.forEach((t) => box.appendChild(editingId === t.id ? editRow(t) : todoRow(t, selectedDate < today)));
   }
 
-  // todoRow 一行待办：圆圈、时刻、标题、标签、编辑、删除
+  // todoRow 弹窗里的一行待办：圆圈、时刻、标题、标签、编辑、删除
   function todoRow(t, overdueDay) {
     const overdue = !t.done && overdueDay;
     const row = el('div', 'todo-row' + (t.done ? ' done' : '') + (overdue ? ' overdue' : ''));
@@ -334,7 +396,7 @@
     return row;
   }
 
-  // editRow 把一行换成四个输入框 + 保存 / 取消；Enter 保存，Esc 取消（不冒泡到关闭面板）
+  // editRow 把一行换成四个输入框 + 保存 / 取消；Enter 保存，Esc 取消（不冒泡到关弹窗）
   function editRow(t) {
     const row = el('div', 'todo-row editing');
     row.dataset.id = t.id;
@@ -374,46 +436,6 @@
     return row;
   }
 
-  // ---------- 热力图与周统计 ----------
-  // renderHeat 18 列 × 7 行（周一起），每格颜色深浅 = 当天完成数；未来的格子压暗，今天描边
-  function renderHeat() {
-    const grid = $('heatGrid');
-    grid.innerHTML = '';
-    const labels = ['一', '二', '三', '四', '五', '六', '日'];
-    const today = todayStr();
-    for (let r = 0; r < 7; r++) {
-      grid.appendChild(el('span', 'heat-label', labels[r]));
-      for (let w = 0; w < HEAT_WEEKS; w++) {
-        const d = stats.days[w * 7 + r];
-        const cell = el('i', 'heat-cell');
-        if (d) {
-          if (d.level > 0) cell.classList.add('l' + d.level);
-          cell.title = d.date + ' · 完成 ' + d.count;
-          if (d.date === today) cell.classList.add('today');
-          if (d.date > today) cell.classList.add('future');
-        }
-        grid.appendChild(cell);
-      }
-    }
-  }
-
-  // renderSummary 周统计的四个数字：本周 / 连续完成 / 完成率 / 逾期
-  function renderSummary() {
-    const sum = $('statSum');
-    sum.innerHTML = '';
-    addStat(sum, stats.thisWeekDone + '/' + stats.thisWeekPlanned, '本周');
-    addStat(sum, (stats.streakDays || 0) + ' 天', '连续完成');
-    addStat(sum, Math.round((stats.completionRate || 0) * 100) + '%', '完成率');
-    addStat(sum, String(stats.overdue || 0), '逾期', (stats.overdue || 0) > 0);
-  }
-
-  function addStat(box, value, label, warn) {
-    const s = el('span', 'stat' + (warn ? ' warn' : ''));
-    s.appendChild(el('b', null, value));
-    s.appendChild(el('small', null, label));
-    box.appendChild(s);
-  }
-
   // ---------- 事件 ----------
   $('btnCloseTodo').addEventListener('click', () => closePanel());
   $('btnAddTodo').addEventListener('click', addTodo);
@@ -424,6 +446,10 @@
   document.querySelectorAll('#statusFilter button').forEach((b) => {
     b.addEventListener('click', () => { statusFilter = b.dataset.status; renderAll(); });
   });
+  $('btnCloseDay').addEventListener('click', closeDay);
+  $('dayOverlay').addEventListener('click', (e) => { if (e.target === $('dayOverlay')) closeDay(); });
+  // 窗口尺寸变了（打开面板时撑大）格子高度跟着变，重新算每格能放几行
+  window.addEventListener('resize', fitCells);
 
-  window.TodoPanel = { open: openPanel, close: closePanel, isOpen };
+  window.TodoPanel = { open: openPanel, close: closePanel, escape, isOpen };
 })();

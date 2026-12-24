@@ -153,9 +153,9 @@
         <div class="todo-status" id="todoStatus"></div>
       </div>
 
-      <div class="todo-body">
-        <div class="todo-left">
-          <div class="cal-head">
+      <div class="cal-wrap">
+        <div class="cal-head">
+          <div class="cal-nav">
             <button class="icon-btn" id="calPrev" title="上个月">‹</button>
             <span class="cal-title" id="calTitle"></span>
             <button class="icon-btn" id="calNext" title="下个月">›</button>
@@ -169,22 +169,20 @@
             </div>
             <div class="chips" id="tagFilter"></div>
           </div>
-          <div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
-          <div class="cal-grid" id="calGrid"></div>
-          <div class="day-head">
-            <span id="dayTitle"></span>
-            <span class="day-hint">点圆圈完成 · ✎ 编辑 · ✕ 删除</span>
-          </div>
-          <div class="day-list" id="dayList"></div>
         </div>
+        <div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+    </div>
 
-        <div class="todo-right">
-          <div class="stat-title">近 18 周完成</div>
-          <div class="heat" id="heatGrid"></div>
-          <div class="heat-legend">少<i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i>多</div>
-          <div class="stat-title week-sum">周统计</div>
-          <div class="stat-sum" id="statSum"></div>
+    <!-- 当天弹窗：点某一天打开，列全部待办，可完成 / 行内编辑 / 删除 -->
+    <div class="day-overlay" id="dayOverlay">
+      <div class="day-modal">
+        <div class="day-modal-head">
+          <h3 id="dayTitle"></h3>
+          <button class="icon-btn" id="btnCloseDay">✕</button>
         </div>
+        <div class="day-list" id="dayList"></div>
       </div>
     </div>
   </div>
