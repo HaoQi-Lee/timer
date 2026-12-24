@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
+	"net/http"
 	"os"
 	"os/exec"
 	"sync"
@@ -13,6 +14,7 @@ import (
 	"timer/internal/salary"
 	"timer/internal/schedule"
 	"timer/internal/settings"
+	"timer/internal/todo"
 
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -48,6 +50,11 @@ type Snapshot struct {
 	HintMinutes  int     `json:"hintMinutes"`
 	HintProgress float64 `json:"hintProgress"`
 	HintText     string  `json:"hintText"`
+	// 待办小条：今天的 完成/总数、逾期数、下一项文案。
+	TodoDone    int    `json:"todoDone"`
+	TodoTotal   int    `json:"todoTotal"`
+	TodoOverdue int    `json:"todoOverdue"`
+	TodoNext    string `json:"todoNext"`
 	// OpenSettings 启动时要不要直接弹出设置面板。
 	//
 	// 用状态位而不是事件来通知，是为了避开"事件比前端注册得早"的竞态。
@@ -79,6 +86,11 @@ type App struct {
 	// 再拉一个 -pet 进程实现，主进程负责它的生杀。
 	petMu  sync.Mutex
 	petCmd *exec.Cmd
+
+	// todos 待办库。now 可注入供测试；llmHTTP 让测试把 LLM 请求指向假服务。
+	todos   *todo.Store
+	now     func() time.Time
+	llmHTTP *http.Client
 }
 
 // NewApp 读取配置并准备好内部状态。
@@ -87,12 +99,19 @@ func NewApp(openOnStart bool) *App {
 	if err != nil {
 		fmt.Println("读取配置失败，改用默认配置:", err)
 	}
+	now := time.Now()
 	a := &App{
 		cfg:         cfg,
-		rnd:         rand.New(rand.NewSource(time.Now().UnixNano())),
+		rnd:         rand.New(rand.NewSource(now.UnixNano())),
 		openOnStart: openOnStart,
+		now:         time.Now,
 	}
-	a.rebuild(time.Now())
+	store, err := todo.Open(todoPath())
+	if err != nil {
+		fmt.Println("打开待办库失败:", err)
+	}
+	a.todos = store
+	a.rebuild(now)
 	return a
 }
 
@@ -345,6 +364,11 @@ func (a *App) snapshot(now time.Time, rates salary.Rates, worked int, earned flo
 	}
 
 	fillHint(&s, status, rates, earned, list, hint)
+
+	if a.todos != nil {
+		sum := a.todos.Summary(now)
+		s.TodoDone, s.TodoTotal, s.TodoOverdue, s.TodoNext = sum.TodayDone, sum.TodayDue, sum.Overdue, sum.Next
+	}
 
 	return s
 }
