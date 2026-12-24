@@ -86,6 +86,7 @@ func main() {
 	closePID := flag.Uint("closepid", 0, "关掉这个进程的第一个可见窗口（不看标题）")
 	hitX := flag.Int("hitx", -1, "查这个屏幕坐标命中的窗口（配合 -hity），验证透明像素点击穿透")
 	hitY := flag.Int("hity", 0, "命中查询的纵坐标（屏幕坐标）")
+	forcePrint := flag.Bool("printwindow", false, "强制用 PrintWindow 抓取（远程桌面 / 屏幕 DC 抓不到 DWM 合成内容时用，会多一圈白边）")
 	flag.Parse()
 
 	if *hitX >= 0 {
@@ -137,7 +138,7 @@ func main() {
 	procSetForegroundWindow.Call(uintptr(hwnd))
 	time.Sleep(700 * time.Millisecond)
 
-	if err := capture(hwnd, *out); err != nil {
+	if err := capture(hwnd, *out, *forcePrint); err != nil {
 		fmt.Fprintln(os.Stderr, "抓图失败:", err)
 		os.Exit(1)
 	}
@@ -422,8 +423,8 @@ func cropZoom(path string, x, y, w, h, zoom int) error {
 	return png.Encode(out, dst)
 }
 
-// capture 把窗口内容画进内存位图再存盘。
-func capture(hwnd windows.Handle, out string) error {
+// capture 把窗口内容画进内存位图再存盘。forcePrint 为 true 时跳过屏幕拷贝直接 PrintWindow。
+func capture(hwnd windows.Handle, out string, forcePrint bool) error {
 	var r rect
 	if ret, _, _ := procGetWindowRect.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&r))); ret == 0 {
 		return fmt.Errorf("GetWindowRect 失败")
@@ -474,9 +475,14 @@ func capture(hwnd windows.Handle, out string) error {
 	// 优先从屏幕拷贝：PrintWindow 会把窗口边框画成白边，
 	// 截出来的图和真实位置对不上，按像素点击就点不准了。
 	// 窗口已经置前并等了一会儿，屏幕上看到的就是它的样子。
+	// 远程桌面或屏幕 DC 抓不到 DWM 合成内容时（截出来全黑），用 -printwindow 强制走 PrintWindow。
 	method := "BitBlt"
-	if ret, _, _ := procBitBlt.Call(hdcMem, 0, 0, uintptr(w), uintptr(h), hdcScreen, uintptr(r.Left), uintptr(r.Top), 0x00CC0020); ret == 0 {
+	if forcePrint {
 		method = "PrintWindow"
+	} else if ret, _, _ := procBitBlt.Call(hdcMem, 0, 0, uintptr(w), uintptr(h), hdcScreen, uintptr(r.Left), uintptr(r.Top), 0x00CC0020); ret == 0 {
+		method = "PrintWindow"
+	}
+	if method == "PrintWindow" {
 		if ret, _, _ := procPrintWindow.Call(uintptr(hwnd), hdcMem, 2); ret == 0 {
 			return fmt.Errorf("BitBlt 与 PrintWindow 都失败了")
 		}
