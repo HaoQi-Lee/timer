@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"timer/internal/goods"
 	"timer/internal/schedule"
@@ -82,6 +83,12 @@ type Settings struct {
 	// NotifyOffWork 下班时弹系统通知提醒。同样是"没选过按默认（提醒）处理"，
 	// 不然老配置文件里没有这个字段，零值会把默认开启吃掉。
 	NotifyOffWork *bool `json:"notifyOffWork,omitempty"`
+	// LLMBaseURL OpenAI 兼容接口的 Base URL（如 https://api.deepseek.com/v1）；空表示不启用 AI 解析。
+	LLMBaseURL string `json:"llmBaseUrl"`
+	// LLMApiKey 调用接口的 key，本地模型可以留空。明文存配置文件，和其它配置一样。
+	LLMApiKey string `json:"llmApiKey"`
+	// LLMModel 模型名，如 deepseek-chat。
+	LLMModel string `json:"llmModel"`
 }
 
 // PetOnTop 返回宠物窗口当前是否置顶。没选过视为置顶。
@@ -92,6 +99,11 @@ func (s Settings) PetOnTop() bool {
 // WantOffWorkNotify 返回要不要弹下班提醒。没选过视为要。
 func (s Settings) WantOffWorkNotify() bool {
 	return s.NotifyOffWork == nil || *s.NotifyOffWork
+}
+
+// LLMConfigured 判断是否配置了 AI 解析：Base URL 与模型名都要有（本地 Ollama 不需要 key）。
+func (s Settings) LLMConfigured() bool {
+	return s.LLMBaseURL != "" && s.LLMModel != ""
 }
 
 // Default 返回默认配置：年薪 24 万，8:30–17:00，午休 11:30–13:00，窗口置顶，深色主题。
@@ -143,6 +155,9 @@ func (s Settings) Normalize() Settings {
 		notify := true
 		s.NotifyOffWork = &notify
 	}
+	s.LLMBaseURL = strings.TrimRight(strings.TrimSpace(s.LLMBaseURL), "/")
+	s.LLMModel = strings.TrimSpace(s.LLMModel)
+	s.LLMApiKey = strings.TrimSpace(s.LLMApiKey)
 	return s
 }
 

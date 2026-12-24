@@ -200,3 +200,38 @@ func TestLoadFromBOM(t *testing.T) {
 		t.Fatalf("AnnualSalary = %v，要 123456", s.AnnualSalary)
 	}
 }
+
+func TestLLMSettingsNormalize(t *testing.T) {
+	s := (Settings{LLMBaseURL: " https://api.deepseek.com/v1/ ", LLMModel: " deepseek-chat ", LLMApiKey: " sk-x "}).Normalize()
+	if s.LLMBaseURL != "https://api.deepseek.com/v1" || s.LLMModel != "deepseek-chat" || s.LLMApiKey != "sk-x" {
+		t.Errorf("LLM 字段应去空白、URL 去尾斜杠: %+v", s)
+	}
+}
+
+func TestLLMConfigured(t *testing.T) {
+	if (Settings{}).LLMConfigured() {
+		t.Error("都没填不应算配置")
+	}
+	if (Settings{LLMBaseURL: "http://x"}).LLMConfigured() {
+		t.Error("只有 URL 不应算配置")
+	}
+	if !(Settings{LLMBaseURL: "http://x", LLMModel: "m"}).LLMConfigured() {
+		t.Error("URL + 模型即算配置（key 可空，本地模型）")
+	}
+}
+
+func TestLLMFieldsRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	in := Default()
+	in.LLMBaseURL, in.LLMModel = "http://localhost:11434/v1", "qwen2.5:7b"
+	if err := SaveTo(path, in); err != nil {
+		t.Fatal(err)
+	}
+	out, err := LoadFrom(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.LLMBaseURL != in.LLMBaseURL || out.LLMModel != in.LLMModel {
+		t.Errorf("LLM 字段落盘再读回不一致: %+v", out)
+	}
+}
