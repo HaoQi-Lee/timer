@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const api = () => window.go.main.App;
 
-  const PANEL_SIZE = [760, 700];
+  const PANEL_SIZE = [850, 700];
   const HEAT_WEEKS = 18;
   const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
   const SLOT_LABEL = { morning: '上午', afternoon: '下午', evening: '晚上' };
@@ -226,7 +226,7 @@
     renderCalendar();
     renderDayList();
     renderHeat();
-    renderWeeks();
+    renderSummary();
   }
 
   function renderFilters() {
@@ -397,21 +397,8 @@
     }
   }
 
-  // renderWeeks 18 根柱子 = 每周完成数（相对 18 周里的最大值），上面四个数字是汇总
-  function renderWeeks() {
-    const weeks = stats.weeks || [];
-    const max = weeks.reduce((m, w) => Math.max(m, w.done), 0);
-    const box = $('weekBars');
-    box.innerHTML = '';
-    weeks.forEach((w) => {
-      const col = el('div', 'bar-col');
-      col.title = w.start + ' 这周 · 计划 ' + w.planned + ' · 完成 ' + w.done;
-      const bar = el('div', 'bar-fill');
-      bar.style.height = (w.done > 0 ? Math.max(0.12, w.done / max) * 100 : 3) + '%';
-      col.appendChild(bar);
-      box.appendChild(col);
-    });
-
+  // renderSummary 周统计的四个数字：本周 / 连续完成 / 完成率 / 逾期
+  function renderSummary() {
     const sum = $('statSum');
     sum.innerHTML = '';
     addStat(sum, stats.thisWeekDone + '/' + stats.thisWeekPlanned, '本周');
