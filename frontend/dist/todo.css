@@ -1,0 +1,123 @@
+/* ---------- 待办：配色 ---------- */
+/* 标签四色：dataviz 验证器 all-pairs 两种模式全过；热力图三阶：ordinal 校验通过。文字永远用文字色。 */
+:root {
+  --tag-work: 57, 135, 229;    /* #3987e5 */
+  --tag-study: 201, 133, 0;    /* #c98500 */
+  --tag-health: 0, 131, 0;     /* #008300 */
+  --tag-life: 213, 81, 129;    /* #d55181 */
+  --heat-1: 28, 92, 171;       /* #1c5cab */
+  --heat-2: 57, 135, 229;      /* #3987e5 */
+  --heat-3: 134, 182, 239;     /* #86b6ef */
+  --danger: 248, 113, 113;
+}
+:root[data-theme="light"] {
+  --tag-work: 42, 120, 214;    /* #2a78d6 */
+  --tag-study: 237, 161, 0;    /* #eda100 */
+  --tag-health: 0, 131, 0;     /* #008300 */
+  --tag-life: 232, 123, 164;   /* #e87ba4 */
+  --heat-1: 134, 182, 239;     /* #86b6ef */
+  --heat-2: 57, 135, 229;      /* #3987e5 */
+  --heat-3: 24, 79, 149;       /* #184f95 */
+}
+
+/* ---------- 待办：主窗口小条 ---------- */
+.todo-strip {
+  --wails-draggable: no-drag;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: rgba(var(--line), 0.045);
+  border: 1px solid rgba(var(--line), 0.07);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.todo-strip:hover {
+  background: rgba(var(--tone), 0.09);
+  border-color: rgba(var(--tone), 0.22);
+}
+
+.todo-strip-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-weight: 600;
+  color: rgba(var(--text), 0.9);
+}
+
+.todo-overdue { color: rgb(var(--danger)); }
+
+.todo-strip-next {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  color: rgba(var(--muted), 0.95);
+}
+
+/* ---------- 待办：面板骨架 ---------- */
+/* 面板空白处仍可拖窗口，交互元素关掉拖动 */
+.todo-panel :is(button, input, select, .cal-cell, .todo-row, .heat-cell, .bar-col) {
+  --wails-draggable: no-drag;
+}
+
+.todo-input-row {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 10px 20px 4px;
+}
+
+.todo-input-row input { flex: 1; }
+.todo-input-row .btn { flex: none; }
+
+.todo-status {
+  flex: none;
+  min-height: 17px;
+  padding: 0 20px;
+  font-size: 11.5px;
+  color: rgba(var(--muted), 0.9);
+}
+
+.todo-status.ok { color: rgba(var(--text), 0.9); }
+.todo-status.err { color: rgb(var(--danger)); }
+.todo-status.muted { color: rgba(var(--muted), 0.7); }
+
+.todo-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 280px;
+}
+
+.todo-left {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 20px 14px;
+  overflow: hidden;
+  border-right: 1px solid rgba(var(--line), 0.07);
+}
+
+.todo-right {
+  padding: 14px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+/* 设置面板里的 AI 解析三个输入框 */
+.llm-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

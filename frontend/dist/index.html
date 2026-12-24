@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>上班计时器</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="todo.css">
   <script>
     // 尽早套用上次的主题，免得窗口亮起来时闪一下白。
     try {
@@ -22,6 +23,7 @@
       </div>
       <div class="toolbar">
         <button class="icon-btn" id="btnTheme" title="切换主题">🌙</button>
+        <button class="icon-btn" id="btnTodo" title="待办">✅</button>
         <button class="icon-btn" id="btnSettings" title="设置">⚙</button>
         <button class="icon-btn" id="btnMin" title="最小化到托盘">—</button>
         <button class="icon-btn" id="btnClose" title="关闭计时器">✕</button>
@@ -62,6 +64,11 @@
           <span class="hint-amount" id="hintAmount"></span>
         </div>
       </div>
+    </section>
+
+    <section class="todo-strip" id="todoStrip" title="打开待办">
+      <span class="todo-strip-left">✅ 待办 <span id="todoCount">0/0</span> <span class="todo-overdue" id="todoOverdue"></span></span>
+      <span class="todo-strip-next" id="todoNext">记一笔待办 →</span>
     </section>
   </div>
 
@@ -104,6 +111,16 @@
         </div>
 
         <div class="field">
+          <label>AI 解析（可选）</label>
+          <p class="field-hint">填一个 OpenAI 兼容接口（DeepSeek / 智谱 / Kimi / Ollama 等），一句话待办就交给模型解析；不填则用内置规则。</p>
+          <div class="llm-grid">
+            <input type="text" id="llmBaseUrl" placeholder="Base URL，如 https://api.deepseek.com/v1" spellcheck="false">
+            <input type="password" id="llmApiKey" placeholder="API Key（本地模型可留空）" spellcheck="false" autocomplete="off">
+            <input type="text" id="llmModel" placeholder="模型名，如 deepseek-chat" spellcheck="false">
+          </div>
+        </div>
+
+        <div class="field">
           <label>物品清单</label>
           <p class="field-hint">内置 46 件物品，价格从 12 元到 4999 元均匀铺开；只提示今天一天赚得到、而且你还没买得起的那些。下面可以添加你自己的物品。</p>
           <div class="goods-list" id="goodsList"></div>
@@ -122,15 +139,68 @@
     </div>
   </div>
 
+  <!-- 待办面板 -->
+  <div class="overlay" id="todoOverlay">
+    <div class="panel todo-panel">
+      <div class="panel-head">
+        <h2>待办</h2>
+        <button class="icon-btn" id="btnCloseTodo">✕</button>
+      </div>
+
+      <div class="todo-input-row">
+        <input type="text" id="todoInput" placeholder="一句话记待办，如：明天下午3点写周报" maxlength="120" spellcheck="false">
+        <button class="btn primary" id="btnAddTodo">添加</button>
+      </div>
+      <div class="todo-status" id="todoStatus"></div>
+
+      <div class="todo-body">
+        <div class="todo-left">
+          <div class="cal-head">
+            <button class="icon-btn" id="calPrev" title="上个月">‹</button>
+            <span class="cal-title" id="calTitle"></span>
+            <button class="icon-btn" id="calNext" title="下个月">›</button>
+            <button class="btn ghost small" id="calToday" title="回到今天">今天</button>
+          </div>
+          <div class="cal-filters">
+            <div class="seg" id="statusFilter">
+              <button data-status="all" class="on">全部</button>
+              <button data-status="pending">未完成</button>
+              <button data-status="done">已完成</button>
+            </div>
+            <div class="chips" id="tagFilter"></div>
+          </div>
+          <div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="day-head">
+            <span id="dayTitle"></span>
+            <span class="day-hint">点圆圈完成 · ✎ 编辑 · ✕ 删除</span>
+          </div>
+          <div class="day-list" id="dayList"></div>
+        </div>
+
+        <div class="todo-right">
+          <div class="stat-title">近 18 周完成</div>
+          <div class="heat" id="heatGrid"></div>
+          <div class="heat-legend">少<i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i>多</div>
+          <div class="stat-title">周统计</div>
+          <div class="stat-sum" id="statSum"></div>
+          <div class="bars" id="weekBars"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 右键菜单 -->
   <div class="ctx-menu" id="ctxMenu">
     <button data-action="settings">设置…</button>
+    <button data-action="todo">待办…</button>
     <button data-action="toggle-top" id="ctxToggleTop">始终置顶</button>
     <button data-action="toggle-pet" id="ctxTogglePet">开启桌面宠物</button>
     <div class="ctx-sep"></div>
     <button data-action="quit" class="danger">退出计时器</button>
   </div>
 
+  <script src="todo.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

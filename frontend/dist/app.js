@@ -4,8 +4,10 @@
   const $ = (id) => document.getElementById(id);
   const api = () => window.go.main.App;
 
-  const WIDGET_SIZE = [340, 500];
+  const WIDGET_SIZE = [340, 540];
   const PANEL_SIZE = [460, 660];
+  // 待办面板关闭时要缩回主窗口尺寸，todo.js 从这里读
+  window.WIDGET_SIZE = WIDGET_SIZE;
   const WORKDAYS = 261;
 
   let settings = null;
@@ -80,6 +82,11 @@
       $('hintFill').style.width = (p * 100).toFixed(2) + '%';
       $('hintAmount').textContent = money(s.earned, 1) + ' / ' + money(s.hintPrice, 1);
     }
+
+    // 待办小条
+    $('todoCount').textContent = s.todoDone + '/' + s.todoTotal;
+    $('todoOverdue').textContent = s.todoOverdue > 0 ? '逾期 ' + s.todoOverdue : '';
+    $('todoNext').textContent = s.todoNext || '记一笔待办 →';
   }
 
   // ---------- 设置表单 ----------
@@ -102,6 +109,9 @@
     customGoods = (s.customGoods || []).slice();
     renderGoods();
     updateSalaryHint();
+    $('llmBaseUrl').value = s.llmBaseUrl || '';
+    $('llmApiKey').value = s.llmApiKey || '';
+    $('llmModel').value = s.llmModel || '';
   }
 
   function updateSalaryHint() {
@@ -165,6 +175,7 @@
   // ---------- 面板开合 ----------
 
   async function openSettings() {
+    if (window.TodoPanel) window.TodoPanel.close(false); // 两个面板互斥，false = 不缩窗口，紧接着就要撑成设置面板的尺寸
     try {
       settings = await api().GetSettings();
       fillForm(settings);
@@ -206,7 +217,10 @@
       petY: settings ? (settings.petY || 0) : 0,
       petAlwaysOnTop: settings ? settings.petAlwaysOnTop : undefined,
       notifyOffWork: $('notifyOffWork').checked,
-      autoStart: $('autoStart').checked
+      autoStart: $('autoStart').checked,
+      llmBaseUrl: $('llmBaseUrl').value.trim(),
+      llmApiKey: $('llmApiKey').value.trim(),
+      llmModel: $('llmModel').value.trim()
     };
     try {
       await api().SaveSettings(payload);
@@ -235,6 +249,12 @@
     updateTopLabel();
   }
 
+  // ---------- 待办面板 ----------
+
+  function openTodo() {
+    if (window.TodoPanel) window.TodoPanel.open();
+  }
+
   // ---------- 桌面宠物 ----------
 
   function updatePetLabel() {
@@ -260,7 +280,7 @@
   }
 
   document.addEventListener('contextmenu', (e) => {
-    if ($('overlay').classList.contains('show')) return;
+    if ($('overlay').classList.contains('show') || $('todoOverlay').classList.contains('show')) return;
     // 输入框里保留系统自带的复制/粘贴菜单
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -281,6 +301,7 @@
     hideCtxMenu();
     switch (btn.dataset.action) {
       case 'settings': openSettings(); break;
+      case 'todo': openTodo(); break;
       case 'toggle-top': toggleTop(); break;
       case 'toggle-pet': togglePet(); break;
       case 'quit': api().Quit(); break;
@@ -290,6 +311,8 @@
   // ---------- 事件绑定 ----------
 
   $('btnSettings').addEventListener('click', openSettings);
+  $('btnTodo').addEventListener('click', openTodo);
+  $('todoStrip').addEventListener('click', openTodo);
   $('btnClose').addEventListener('click', () => api().Quit());
   $('btnMin').addEventListener('click', () => api().Minimize());
   $('btnTheme').addEventListener('click', () => setTheme(theme === 'light' ? 'dark' : 'light'));
@@ -304,7 +327,9 @@
     if (e.key === 'Enter') addGoods();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeSettings();
+    if (e.key !== 'Escape') return;
+    if (window.TodoPanel && window.TodoPanel.isOpen()) window.TodoPanel.close();
+    else closeSettings();
   });
 
   window.runtime.EventsOn('tick', render);

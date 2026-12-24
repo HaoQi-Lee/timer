@@ -105,7 +105,7 @@ input,
 
 .widget {
   width: 340px;
-  height: 500px;
+  height: 540px;
   padding: 14px 18px 18px;
   border-radius: var(--radius);
   background:
@@ -431,7 +431,8 @@ input,
 
 input[type="number"],
 input[type="text"],
-input[type="time"] {
+input[type="time"],
+input[type="password"] {
   width: 100%;
   padding: 9px 11px;
   border-radius: 9px;

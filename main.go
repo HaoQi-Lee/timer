@@ -36,9 +36,9 @@ func main() {
 	if err := wails.Run(&options.App{
 		Title:            mainWindowTitle,
 		Width:            340,
-		Height:           500,
+		Height:           540,
 		MinWidth:         340,
-		MinHeight:        500,
+		MinHeight:        540,
 		DisableResize:    true,
 		Frameless:        true,
 		AlwaysOnTop:      app.AlwaysOnTop(),
