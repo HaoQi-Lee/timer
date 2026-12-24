@@ -52,14 +52,15 @@
     }
   }
 
-  // 面板里的状态行：解析结果 / 错误提示
+  // 输入行右侧的状态文字：解析结果 / 错误提示。单行省略，完整内容放 title 里
   function setStatus(text, tone) {
     const box = $('todoStatus');
     box.textContent = text || '';
+    box.title = text || '';
     box.className = 'todo-status' + (tone ? ' ' + tone : '');
     clearTimeout(statusTimer);
     if (tone === 'ok') {
-      statusTimer = setTimeout(() => { box.textContent = ''; box.className = 'todo-status'; }, 4000);
+      statusTimer = setTimeout(() => { box.textContent = ''; box.title = ''; box.className = 'todo-status'; }, 4000);
     }
   }
 
