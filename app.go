@@ -158,6 +158,10 @@ func timerSignature(s settings.Settings) string {
 // startup 在窗口启动后开始定时推送状态。
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+
+	// 原生窗口已经建好但还没显示：赶在第一帧前把 Wails 留下的毛玻璃关掉，
+	// 不然卡片圆角外的透明像素会先把桌面糊一下（见 unblurMainWindow）。
+	unblurMainWindow()
 	go func() {
 		ticker := time.NewTicker(tickInterval)
 		defer ticker.Stop()

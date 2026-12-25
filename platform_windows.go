@@ -14,8 +14,9 @@ import (
 
 // Win32：多屏摆位、系统通知、开机自启要用的几个调用。
 var (
-	procMonitorFromPoint = user32DLL.NewProc("MonitorFromPoint")
-	procSetWindowPos     = user32DLL.NewProc("SetWindowPos")
+	procMonitorFromPoint         = user32DLL.NewProc("MonitorFromPoint")
+	procSetWindowPos             = user32DLL.NewProc("SetWindowPos")
+	procGetWindowThreadProcessId = user32DLL.NewProc("GetWindowThreadProcessId")
 )
 
 // pointVal 把物理屏幕坐标打包成 MonitorFromPoint 要的按值 POINT 参数
@@ -54,6 +55,45 @@ func nativePlaceWindow(title string, x, y int) bool {
 	ret, _, _ := procSetWindowPos.Call(hwnd, 0, uintptr(x), uintptr(y), 0, 0,
 		swpNoSize|swpNoZOrder|swpNoActivate)
 	return ret != 0
+}
+
+// unblurMainWindow 关掉主窗口背后的毛玻璃，让圆角外的透明像素原样露出桌面。
+//
+// 主窗口开了 WindowIsTranslucent（Wails 在 Windows 上给的是
+// ACCENT_ENABLE_BLURBEHIND），而主体卡片是圆角的、正好铺满整扇窗，
+// 四个圆角外的透明像素就把后面的桌面糊成了一片。和桌宠窗口同一个病因、
+// 同一个药方，见 setWindowAccent。
+//
+// 在 OnStartup 里调：Wails 建窗口时就把 accent 设上了，OnStartup 紧跟在
+// 建窗之后触发（通常早于窗口显示），赶在第一帧前关掉，不会先糊一下再变清。
+func unblurMainWindow() {
+	hwnd := findOwnWindow(mainWindowTitle)
+	if hwnd == 0 {
+		return
+	}
+	setWindowAccent(hwnd, accentDisabled)
+	clearWindowBackgroundBrush(hwnd)
+}
+
+// findOwnWindow 按标题找本进程的顶层窗口，找不到或不是本进程的就返回 0。
+//
+// 只认自己的窗口：别的程序完全可能开一个同标题的窗口（比如浏览器），
+// 不能把人家的毛玻璃给关了。
+func findOwnWindow(title string) uintptr {
+	name, err := windows.UTF16PtrFromString(title)
+	if err != nil {
+		return 0
+	}
+	hwnd, _, _ := procFindWindowW.Call(0, uintptr(unsafe.Pointer(name)))
+	if hwnd == 0 {
+		return 0
+	}
+	var pid uint32
+	procGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	if pid != windows.GetCurrentProcessId() {
+		return 0
+	}
+	return hwnd
 }
 
 // toastOnce 保证应用元数据只注册一次。

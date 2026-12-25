@@ -28,6 +28,12 @@ case "${1:-native}" in
     ;;
   *)
     echo "==> 构建可执行文件"
+    if [ "$(go env GOOS)" = "windows" ]; then
+      # exe 的图标 / DPI 清单 / 版本信息都编在 *_windows_<arch>.syso 里，go build 会
+      # 自动链接主包目录下的这类文件。wails build 会自己编一份，裸 go build 得先跑这步，
+      # 否则打出来的 exe 没有图标、也没有版本信息。图标来自 internal/fishicon 的像素大肥鱼。
+      go run ./tools/mkicon
+    fi
     # -H windowsgui：编译成图形子系统程序，双击时不会弹出黑色控制台窗口。
     # Wails 官方 CLI 在生产构建时也会自动加这个 flag。
     ldflags="-w -s"

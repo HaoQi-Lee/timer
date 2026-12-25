@@ -2,6 +2,7 @@
 /timer
 /timer.exe
 /build/bin/
+/*.syso
 /shot-tool.exe
 *.exe
 

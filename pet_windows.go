@@ -49,12 +49,49 @@ type dwmMargins struct {
 	Left, Right, Top, Bottom int32
 }
 
-// unblurPetWindow 去掉宠物窗口背后的毛玻璃。
+// accentDisabled 是 ACCENT_POLICY 的 ACCENT_DISABLED；Wails 的 WindowIsTranslucent 开的是
+// ACCENT_ENABLE_BLURBEHIND（=3），这里把它关掉。
+const accentDisabled uint32 = 0
+
+// setWindowAccent 把窗口的 accent 策略设成 state，并关掉系统背景（Mica/亚克力）。
 //
 // Wails 的 WindowIsTranslucent 在 Windows 上开的是 ACCENT_ENABLE_BLURBEHIND，
-// 桌面宠物窗又大都是透明像素，结果就是角色后面的桌面整片被 DWM 糊掉。
-// 这里把 accent 关掉：窗口带 WS_EX_NOREDIRECTIONBITMAP，DWM 会直接合成
-// WebView2 的合成层内容，透明像素原样露出桌面，无模糊也无罩色。
+// 透明像素后面的桌面会被 DWM 整片糊掉。窗口带 WS_EX_NOREDIRECTIONBITMAP，
+// accent 关掉（ACCENT_DISABLED）后 DWM 会直接合成 WebView2 的合成层内容，
+// 透明像素原样露出桌面，无模糊也无罩色。主窗口和宠物窗口都靠这一步。
+func setWindowAccent(hwnd uintptr, state uint32) {
+	if hwnd == 0 {
+		return
+	}
+	ap := accentPolicy{State: state}
+	data := wndCompAttrData{
+		Attribute: 0x13, /* WCA_ACCENT_POLICY */
+		Data:      unsafe.Pointer(&ap),
+		Size:      unsafe.Sizeof(ap),
+	}
+	procSetWindowCompositionAttribute.Call(hwnd, uintptr(unsafe.Pointer(&data)))
+
+	// Windows 11 上 WindowIsTranslucent 还会设系统背景（Mica/亚克力），一并关掉。
+	none := uint32(1) /* DWMSBT_NONE */
+	procDwmSetWindowAttribute.Call(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, uintptr(unsafe.Pointer(&none)), unsafe.Sizeof(none))
+}
+
+// clearWindowBackgroundBrush 清掉 Wails 给窗口类设的背景刷并重画一次。
+//
+// Wails 按 BackgroundColour 给窗口类设了纯黑背景刷（alpha 被无视），
+// accent 关掉后它就露出来成一片黑——圆角外的透明像素会变成黑角。
+func clearWindowBackgroundBrush(hwnd uintptr) {
+	if hwnd == 0 {
+		return
+	}
+	procSetClassLongPtrW.Call(hwnd, ^uintptr(9), 0) // GCLP_HBRBACKGROUND = -10
+	procInvalidateRect.Call(hwnd, 0, 1)
+}
+
+// unblurPetWindow 去掉宠物窗口背后的毛玻璃。
+//
+// 桌宠窗口大都是透明像素，Wails 默认的 ACCENT_ENABLE_BLURBEHIND 会让
+// 角色后面的桌面整片被 DWM 糊掉，所以建窗后用 setWindowAccent 把它关掉。
 //
 // 不同 Windows 版本行为有差异，留个环境变量方便调试切换：
 // WORK_TIMER_PET_ACCENT=0/2/3/4（0=DISABLED 默认，3=BLURBEHIND 即 Wails 原版）
@@ -69,28 +106,15 @@ func unblurPetWindow() {
 	}
 	petHwnd = hwnd // 轮廓命中测试也要用这个句柄
 
-	state := uint32(0) /* ACCENT_DISABLED */
+	state := accentDisabled
 	if v := os.Getenv("WORK_TIMER_PET_ACCENT"); v != "" {
 		if n, perr := strconv.ParseUint(v, 10, 32); perr == nil {
 			state = uint32(n)
 		}
 	}
+	setWindowAccent(hwnd, state)
 
-	ap := accentPolicy{State: state}
-	data := wndCompAttrData{
-		Attribute: 0x13, /* WCA_ACCENT_POLICY */
-		Data:      unsafe.Pointer(&ap),
-		Size:      unsafe.Sizeof(ap),
-	}
-	procSetWindowCompositionAttribute.Call(hwnd, uintptr(unsafe.Pointer(&data)))
-
-	// Windows 11 上 WindowIsTranslucent 还会设系统背景（Mica/亚克力），一并关掉。
-	none := uint32(1) /* DWMSBT_NONE */
-	procDwmSetWindowAttribute.Call(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, uintptr(unsafe.Pointer(&none)), unsafe.Sizeof(none))
-
-	// Wails 还给窗口类设了 BackgroundColour 的纯黑背景刷（alpha 被无视），
-	// accent 关掉后它就露出来成一片黑。把背景刷清掉，重画一次。
-	// 这是默认方案；WORK_TIMER_PET_FIX=glass 可换"玻璃延伸"方案对比。
+	// 背景刷：默认清掉；WORK_TIMER_PET_FIX=glass 可换"玻璃延伸"方案对比。
 	fix := os.Getenv("WORK_TIMER_PET_FIX")
 	if fix == "glass" || fix == "glassbrush" {
 		// 备选方案：整窗"玻璃延伸"（sheet of glass），黑色区域会被 DWM 当成玻璃
@@ -98,8 +122,7 @@ func unblurPetWindow() {
 		procDwmExtendFrameIntoClientArea.Call(hwnd, uintptr(unsafe.Pointer(&m)))
 	}
 	if fix != "glass" && fix != "none" { // 默认与 glassbrush：清背景刷
-		procSetClassLongPtrW.Call(hwnd, ^uintptr(9), 0) // GCLP_HBRBACKGROUND = -10
-		procInvalidateRect.Call(hwnd, 0, 1)
+		clearWindowBackgroundBrush(hwnd)
 	}
 }
 

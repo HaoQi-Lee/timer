@@ -85,7 +85,16 @@ Windows 上得到 `timer.exe`，直接双击即可 —— **不会弹出黑色�
 > ```bash
 > go run ./tools/peinfo timer.exe
 > # 子系统: Windows GUI —— 双击不会弹控制台窗口
+> # 资源类型: 图标、图标组、版本信息、清单
+> # 图标: 9 个尺寸（256 / 128 / … / 16 px）
+> go run ./tools/peinfo -icon icon.png timer.exe   # 把 exe 里的图标导出来看
 > ```
+
+`build.sh` 在 Windows 上还会先跑 `go run ./tools/mkicon`：把像素版大肥鱼画成深色圆角底板的图标
+（配色和主窗口卡片一致），连同 DPI 清单、版本信息一起编成 `timer-res_windows_*.syso` 让 `go build` 链进 exe，
+所以 `timer.exe` 在资源管理器里有自己的图标和「上班计时器」的文件说明。同一套图标也写到
+`build/appicon.png` / `build/windows/icon.ico`，`wails build`（CI、`./build.sh mac`）直接用这两个文件。
+改了 `internal/fishicon` 的像素网格后重新构建即可，不用手动改图。
 
 ### macOS
 
@@ -224,6 +233,7 @@ frontend/dist/       前端（纯 HTML/CSS/JS，无构建步骤；pet.* 是宠�
 tools/shot/          开发期抓窗口截图的小工具
 tools/peinfo/        查可执行文件的 PE 子系统（确认不会弹控制台）
 tools/fishicon/      把像素大肥鱼渲染成 PNG 预览
+tools/mkicon/        生成 exe 图标资源：appicon.png / icon.ico / *.syso（图标 + DPI 清单 + 版本信息）
 ```
 
 业务逻辑全部放在 Go 侧并有单元测试，前端只负责把算好的结果显示出来。

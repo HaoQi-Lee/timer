@@ -36,3 +36,7 @@ func restoreFromTray() {}
 
 // removeTrayIcon 空操作。
 func removeTrayIcon() {}
+
+// unblurMainWindow 非 Windows 上是空操作：毛玻璃只存在于 Wails 的 Windows
+// 实现里，macOS 的窗口透明由 mac.Options 的 WindowIsTranslucent 负责。
+func unblurMainWindow() {}
